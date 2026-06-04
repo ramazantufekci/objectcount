@@ -1,82 +1,78 @@
-# 🚀 FFmpeg & YOLO Tabanlı Canlı RTSP Kişi Sayım Sistemi
+# 🚀 Dinamik Kural Motorlu ve Mail Bildirimli YOLO Nesne Sayıcı
 
-Bu proje; IP kameralardan gelen yüksek çözünürlüklü RTSP video akışlarını **FFmpeg** ile optimize ederek yükünü hafifleten, **Ultralytics YOLO** yapay zeka modeli ile belirli bir alandan geçen insanları anlık (real-time) sayan ve verileri **günlük CSV dosyalarında** depolayan kararlı bir bilgisayarlı görü (Computer Vision) sistemidir.
+Bu proje, Ultralytics YOLO mimarisini kullanarak gerçek zamanlı video veya kamera akışları üzerinde nesne sayımı (giriş/çıkış) gerçekleştiren, verileri günlük olarak raporlayan ve dinamik olarak belirlenen kurallara göre arka planda e-posta uyarısı gönderen gelişmiş bir yapay zeka otomasyon sistemidir.
 
-## 📌 Öne Çıkan Özellikler
-* **Sıfır Gecikme (Zero-Latency):** FFmpeg entegrasyonu ve `threading` yapısı sayesinde canlı yayında birikme ve donma yaşanmaz.
-* **Akıllı Kare Atlama (Frame Skipping):** İşlemci (CPU/GPU) yükünü azaltarak düşük donanımlarda bile akıcı çalışma sağlar.
-* **Otomatik Günlük Raporlama:** Her gün gece yarısından sonra otomatik olarak `sayim_YYYY-MM-DD.csv` adında yeni dosya açar.
-* **Veri Tasarrufu:** Dosyayı sürekli şişirmez, sadece çizgiden yeni bir geçiş olduğunda kayıt atar.
+## ✨ Özellikler
 
----
-
-## 🏗️ Sistem Mimarisi ve Veri Akışı
-
-Sistem, donanım kaynaklarını en verimli şekilde kullanmak amacıyla 3 katmanlı bir mimariyle çalışır:
-
-```mermaid
-graph TD
-    A[IP Kamera / RTSP Stream] -->|H.265 / Yüksek Bitrate| B(FFmpeg Kod Dönüştürücü)
-    B -->|1280x720 / 15 FPS / H.264| C(MediaMTX / RTSP Proxy)
-    C -->|Düşük Gecikmeli Akış| D(Python RTSPAkimYakalayici Thread)
-    D -->|Kare Atlama Filtresi| E(YOLOv11 Object Counter Engine)
-    E -->|Çizgi/Alan İhlali Kontrolü| F{Sayı Değişti mi?}
-    F -->|Evet| G[Günlük CSV Dosyasına Kaydet]
-    F -->|Hayır| H[Sadece Ekranda Göster]
-```
-
----
+*   **📅 Günlük Otomatik Sıfırlama:** Sistem her gece yarısı (00:00) sayaçları ve YOLO takip geçmişini (`track_history`) otomatik olarak sıfırlar ve yeni güne ait temiz bir CSV dosyası oluşturur.
+*   **🛠️ Canlı Değiştirilebilir Ayar Dosyası (`ayarlar.json`):** Kontrol periyotları, kişi limitleri ve SMTP e-posta bilgileri kod değiştirilmeden dinamik olarak güncellenebilir.
+*   **⏱️ Dinamik Zaman Penceresi Kontrolü:** "Son 5 dakika içinde 10 kişi çıktı" gibi kuralları sabit saat aralıklarına sıkışmadan, kayan zaman penceresi (Sliding Time Window) algoritmasıyla anlık kontrol eder.
+*   **📧 Kesintisiz Threading Destekli Mail Uyarıları:** Limit aşımlarında e-posta gönderilirken ana video akışında donma veya kasma yaşanmaması için `threading` (arka plan iş parçacığı) mimarisi kullanılmıştır.
+*   **🛡️ Spam Engelleme (Cool-down):** Belirlenen limit aşıldığında üst üste yüzlerce mail gitmesini engellemek için uyarılar arasına akıllı bekleme süreleri eklenmiştir.
+*   **📊 Veri Optimizasyonu:** CSV dosyasına veri yazma işlemi her karede (FPS hızında) değil, sadece yeni bir giriş/çıkış hareketi tespit edildiğinde tetiklenerek disk performansı korunur.
 
 ## 🛠️ Kurulum ve Gereksinimler
 
-### 1. Gerekli Yazılımlar
-* Bilgisayarınızda **FFmpeg** kurulu ve Çevresel Değişkenlere (PATH) eklenmiş olmalıdır.
-* RTSP proxy akışı için **MediaMTX** (eski adıyla rtsp-simple-server) çalışıyor olmalıdır.
+Projeyi yerel bilgisayarınızda çalıştırmak için aşağıdaki adımları izleyin:
 
-### 2. Python Kütüphanelerinin Kurulumu
-Proje dizininde bir sanal ortam (venv) açtıktan sonra aşağıdaki kütüphaneleri yükleyin:
+1. Bu depoyu klonlayın:
+   ```bash
+   git clone https://github.com
+   cd yolo-object-counter
+   ```
+
+2. Gerekli kütüphaneleri yükleyin:
+   ```bash
+   pip install ultralytics opencv-python
+   ```
+
+## ⚙️ Yapılandırma (`ayarlar.json`)
+
+Projeyi çalıştırmadan önce kök dizinde bulunan `ayarlar.json` dosyasını kendi ihtiyaçlarınıza göre düzenleyin:
+
+```json
+{
+    "kontrol_periyodu_saniye": 300,
+    "maks_giris_siniri": 15,
+    "maks_cikis_siniri": 10,
+    "uyari_mesaji_giris": "DIKKAT: 5 dakika icinde cok fazla GIRIS yapildi!",
+    "uyari_mesaji_cikis": "DIKKAT: 5 dakika icinde cok fazla CIKIS yapildi!",
+    
+    "mail_gonderilsin_mi": true,
+    "mail_cooldown_saniye": 300,
+    "smtp_server": "://gmail.com",
+    "smtp_port": 587,
+    "gonderen_mail": "gonderici_adresiniz@gmail.com",
+    "gonderen_sifre": "16_haneli_uygulama_sifresi",
+    "alici_mail": "alici_adresiniz@gmail.com"
+}
+```
+
+> ⚠️ **Önemli Not (Gmail Kullanıcıları):** `gonderen_sifre` alanına Gmail hesap şifrenizi değil, Google Hesabınızın Güvenlik ayarlarından alacağınız **16 haneli "Uygulama Şifresi" (App Password)** değerini yazmalısınız.
+
+## 🚀 Kullanım
+
+Projeyi başlatmak için ana betiği çalıştırın:
 
 ```bash
-pip install ultralytics opencv-python shapely
+python main.py
 ```
 
----
+## 📊 Çıktılar
 
-## 🚀 Kullanım Adımları
+Sistem çalışırken iki tür çıktı üretir:
+1.  **CSV Raporları:** Her gün için otomatik olarak `sayim_YYYY-MM-DD.csv` adında bir dosya oluşturulur. İçeriği şu formattadır:
+    ```text
+    Zaman,Giris,Cikis
+    17:20:05,1,0
+    17:21:12,1,1
+    ```
+2.  **E-Posta Bildirimleri:** Limit aşıldığında alıcı adresine kural detaylarını, ihlal zamanını ve o andaki güncel sayıları içeren bir uyarı maili düşer.
 
-### Adım 1: FFmpeg Akışını Başlatın
-Kameranızdan gelen ağır akışı optimize edip yerel sunucuya basmak için terminalden şu komutu çalıştırın:
+## 🤝 Katkıda Bulunma
 
-```bash
-ffmpeg.exe -rtsp_transport tcp -thread_queue_size 2048 -vcodec hevc -i rtsp://YOUR_CAMERA_USER:YOUR_PASSWORD@YOUR_CAMERA_IP:554/live -vf "scale=1280:720:flags=fast_bilinear,format=yuv420p" -c:v libx264 -preset ultrafast -tune zerolatency -pix_fmt yuv420p -b:v 2M -maxrate 3M -bufsize 6M -g 15 -r 15 -an -f rtsp rtsp://127.0.0.1:8554/canli_mozaik
-```
-
-### Adım 2: Kişi Sayma Yazılımını Çalıştırın
-FFmpeg yayına başladıktan sonra Python kodunuzu tetikleyin:
-
-```bash
-python kisi_sayar.py
-```
-*Görüntü penceresini kapatmak ve programı güvenli bir şekilde sonlandırmak için pencere odağındayken **`q`** tuşuna basmanız yeterlidir.*
-
----
-
-## 📊 Veri Çıktı Formatı
-
-Program, çalıştığı dizinde o günün tarihiyle (Örn: `sayim_2026-06-03.csv`) bir dosya üretir. Dosya içeriği şu şekilde kronolojik olarak güncellenir:
-
-```csv
-Zaman,Giris,Cikis
-14:22:05,1,0
-14:23:12,1,1
-14:25:40,2,1
-```
-
----
-
-## ⚙️ Parametre İnce Ayarları (Optimizasyon)
-
-Kod içerisindeki `solutions.ObjectCounter` fonksiyonunda ihtiyacınıza göre şu değişiklikleri yapabilirsiniz:
-* **`conf=0.22`**: Yapay zekanın insan bulma hassasiyetidir. İnsanları kaçırıyorsa `0.20` seviyesine çekin, çok fazla yanlış algılama (örneğin nesneleri insan sanma) yapıyorsa `0.30` yapın.
-* **`ATLAMA_ARALIGI = 2`**: Bilgisayarınız kasılıyorsa bu değeri `3` veya `4` yaparak işlemcinin daha fazla kareyi analiz etmeden atlamasını sağlayabilirsiniz.
-* **`bolge_noktalari`**: Kameranızın açısına göre sayım yapılacak çokgen (polygon) koordinatlarını (X, Y) piksel cinsinden bu diziden güncelleyebilirsiniz.
+1. Bu projeyi Fork edin.
+2. Yeni bir özellik dalı (Feature Branch) oluşturun (`git checkout -b yeniOzellik`).
+3. Değişikliklerinizi Commit edin (`git commit -m 'Yeni özellik eklendi'`).
+4. Dalınızı Push edin (`git push origin yeniOzellik`).
+5. Bir Çekme İsteği (Pull Request) açın.
