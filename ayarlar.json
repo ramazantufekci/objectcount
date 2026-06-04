@@ -1,0 +1,14 @@
+{
+    "kontrol_periyodu_saniye": 300,
+    "maks_giris_siniri": 1,
+    "maks_cikis_siniri": 1,
+    "uyari_mesaji_giris": "DİKKAT: 5 dakika içinde çok fazla GİRİŞ yapıldı!",
+    "uyari_mesaji_cikis": "DİKKAT: 5 dakika içinde çok fazla ÇIKIŞ yapıldı!",
+	"mail_gonderilsin_mi": true,
+    "mail_cooldown_saniye": 300,
+    "smtp_server": "://gmail.com",
+    "smtp_port": 587,
+    "gonderen_mail": "yolo.asistaniniz@gmail.com",
+    "gonderen_sifre": "buraya_uygulama_sifresi_yazilacak",
+    "alici_mail": "hedef_adresiniz@gmail.com"
+}
